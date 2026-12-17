@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cluck Dash</title>
+<meta name="claude:search" content="Cluck Dash is an endless lane-crossing arcade game where you hop a chicken across busy roads, rivers full of drifting logs and railway tracks. Dodge cars and trains, ride logs, and keep moving before the screen leaves you behind. A why-did-the-chicken-cross-the-road hopper in the style of classic frog-crossing games, with arrow keys, swipes or on-screen buttons.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#2f3337;--ink:#fff;--y:#ffd23f;--panel:#3b4045;--line:#555b61}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:900px;margin:0 auto;padding:16px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+h1{margin:0;font:clamp(34px,6vw,50px)/1.05 "Lilita One",sans-serif;color:var(--y);flex:1}
+header a{color:#fff;font-weight:700;text-decoration:none}header a:hover{text-decoration:underline}
+.game{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;justify-content:center}
+.screen{position:relative;width:min(100%,calc(78vh*484/704),484px);aspect-ratio:484/704;border:5px solid #1d2023;border-radius:14px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 12px 30px #0008}
+canvas{display:block;width:100%;height:100%}
+.score{position:absolute;left:12px;top:8px;font:clamp(28px,7vw,40px)/1 "Lilita One",sans-serif;text-shadow:0 3px 0 #0008;pointer-events:none}
+.best{position:absolute;right:12px;top:12px;font-weight:700;text-shadow:0 2px 0 #0008;pointer-events:none}
+.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#0007;padding:20px}
+.ov[hidden]{display:none}
+.ov h2{margin:0 0 6px;font:clamp(32px,8vw,48px)/1.05 "Lilita One",sans-serif;color:var(--y);text-shadow:0 4px 0 #0008}
+.ov p{margin:0 0 16px;font-weight:700;max-width:30ch}
+.btn{font:22px "Lilita One",sans-serif;color:#2f3337;background:var(--y);border:0;border-radius:12px;padding:10px 30px;min-height:52px;cursor:pointer;box-shadow:0 5px 0 #b8901a}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 #b8901a}
+.btn:focus-visible,.pad button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.side{flex:1;min-width:220px;max-width:340px;display:flex;flex-direction:column;gap:16px}
+.pad{display:grid;grid-template-columns:repeat(3,72px);grid-template-rows:repeat(2,64px);gap:8px;justify-content:center}
+.pad button{font-size:26px;color:#fff;background:var(--panel);border:2px solid var(--line);border-radius:14px;cursor:pointer;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+.pad button:active{background:var(--y);color:#2f3337}
+#bu{grid-column:2}#bl{grid-column:1;grid-row:2}#bd{grid-column:2;grid-row:2}#br{grid-column:3;grid-row:2}
+.help{background:var(--panel);border-radius:14px;padding:14px 16px;font-size:15px}
+.help b{color:var(--y)}
+kbd{font:700 13px Nunito,sans-serif;background:#2f3337;border:1px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:1px 6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Cluck Dash</h1><a href="index.html">← All games</a></header>
+  <div class="game">
+    <div class="screen" id="screen">
+      <canvas id="c" width="484" height="704"></canvas>
+      <div class="score" id="score">0</div>
+      <div class="best" id="best">Best 0</div>
+      <div class="ov" id="ov"><div><h2 id="ovt">Cluck Dash</h2><p id="ovp">Why did the chicken cross the road? To see how far it could get.</p><button class="btn" id="go" type="button">Play</button></div></div>
+    </div>
+    <div class="side">
+      <div class="pad">
+        <button id="bu" type="button" data-d="u" aria-label="Hop forward">▲</button>
+        <button id="bl" type="button" data-d="l" aria-label="Hop left">◀</button>
+        <button id="bd" type="button" data-d="d" aria-label="Hop back">▼</button>
+        <button id="br" type="button" data-d="r" aria-label="Hop right">▶</button>
+      </div>
+      <div class="help">
+        <b>Hop</b> with <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>, swipe on the game, or tap it to hop forward.<br>
+        Dodge cars and trains, ride the logs across rivers — water is deadly. Don't dawdle: the view keeps moving and won't wait for you.
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const cv=$('c'),g=cv.getContext('2d');
+const COLS=11,C=44,W=COLS*C,VIS=16,H=VIS*C,L=-4,R=COLS+4,S=R-L;
+const rand=(a,b)=>a+Math.random()*(b-a),ri=(a,b)=>Math.floor(rand(a,b+1)),pick=a=>a[Math.random()*a.length|0];
+const CARS=['#e63b2e','#2f7de1','#ff8c1a','#8e4fd6','#18a999','#f2f2f2'];
+let rows,band,lastHaz,p,cam,score,best=0,state,deathT,kind,queued,started;
+try{best=+localStorage.getItem('cluck-best')||0}catch(e){}
+
+function nextType(r){
+ if(!band.length){
+  if(lastHaz||r<4){band=Array(r<4?1:ri(1,2)).fill('grass');lastHaz=false}
+  else{const t=r<14?pick(['road','road','river']):pick(['road','road','river','river','rail']);band=Array(t==='rail'?ri(1,2):t==='road'?ri(1,4):ri(1,3)).fill(t);lastHaz=true}}
+ return band.shift()}
+function spread(n,len,extra){const gap=S/n,a=[];const off=rand(0,gap);for(let i=0;i<n;i++){const l=typeof len==='function'?len():len;a.push(Object.assign({x:L+off+i*gap+rand(0,Math.max(0,gap-l-1.5)),len:l},extra?extra():{}))}return a}
+function makeRow(r){const t=nextType(r),prev=rows.get(r-1);
+ if(t==='grass'){const trees=new Set();if(r>3){const n=ri(0,3);for(let i=0;i<n;i++)trees.add(ri(0,COLS-1))}return{t,trees}}
+ if(t==='road'){const dir=prev&&prev.t==='road'?-prev.dir:pick([-1,1]);return{t,dir,sp:rand(1.3,2.6)+Math.min(1.6,r*.008),items:spread(ri(2,3),()=>Math.random()<.25?2.2:1.1,()=>({c:pick(CARS)}))}}
+ if(t==='river'){const dir=prev&&prev.t==='river'?-prev.dir:pick([-1,1]);const n=ri(2,3);return{t,dir,sp:rand(.8,1.6)+Math.min(.8,r*.004),items:spread(n,()=>ri(n===3?2:3,n===3?3:4))}}
+ return{t:'rail',dir:pick([-1,1]),timer:rand(2,6),train:null}}
+const GRASS={t:'grass',trees:new Set()};
+const row=r=>{if(rows.size&&r<Math.min(...rows.keys()))return GRASS;while(!rows.has(r)){const k=rows.size?Math.max(...rows.keys())+1:-6;rows.set(k,makeRow(k))}return rows.get(r)};
+
+function reset(){rows=new Map();band=[];lastHaz=false;p={x:5,y:0,fx:5,fy:0,tx:5,ty:0,t:1,face:'u',log:null};cam=-3;score=0;state='ready';deathT=0;kind='';queued=null;started=false;$('score').textContent='0';$('best').textContent='Best '+best}
+
+function hop(d){
+ if(state==='dead')return;
+ if(state==='ready'){state='play';$('ov').hidden=true}
+ if(p.t<1){queued=d;return}
+ const dx=d==='l'?-1:d==='r'?1:0,dy=d==='u'?1:d==='d'?-1:0;p.face=d;
+ const nr=p.ty+dy;if(nr<Math.ceil(cam))return;
+ const tr=row(nr);let nx;
+ if(tr.t==='river')nx=p.x+dx;else{nx=Math.round(p.x)+dx;if(nx<0||nx>COLS-1)return;if(tr.t==='grass'&&tr.trees.has(nx))return}
+ if(tr.t==='river'&&(nx<-.4||nx>COLS-.6))return;
+ Object.assign(p,{fx:p.x,fy:p.y,tx:nx,ty:nr,t:0,log:null});started=true;beep(520+dy*80,.05)}
+
+let ac=null;function beep(f,d,type='square',v=.04){if(!ac)return;try{const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=f;gn.gain.value=v;gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+function die(k){if(state!=='play')return;state='dead';kind=k;deathT=0;beep(k==='splash'?180:110,.4,'sawtooth',.06);
+ if(score>best){best=score;try{localStorage.setItem('cluck-best',best)}catch(e){}}
+ setTimeout(()=>{$('ovt').textContent={squash:'Splat!',splash:'Sploosh!',train:'Choo-choo!',slow:'Too slow!',swept:'Swept away!'}[k];$('ovp').textContent=`You crossed ${score} ${score===1?'lane':'lanes'}. Best: ${best}.`;$('go').textContent='Play again';$('ov').hidden=false;$('go').focus()},700)}
+
+function update(dt){
+ // world
+ for(let r=Math.floor(cam)-2;r<cam+VIS+3;r++){const o=row(r);
+  if(o.t==='road'||o.t==='river')for(const it of o.items){it.x+=o.dir*o.sp*dt;if(o.dir>0&&it.x>R)it.x-=S;if(o.dir<0&&it.x+it.len<L)it.x+=S}
+  if(o.t==='rail'){if(o.train){o.train.x+=o.dir*24*dt;if((o.dir>0&&o.train.x>R+2)||(o.dir<0&&o.train.x+o.train.len<L-2)){o.train=null;o.timer=rand(4,8)}}
+   else{o.timer-=dt;if(o.timer<=0)o.train={x:o.dir>0?L-14:R+2,len:14}}}}
+ for(const k of rows.keys())if(k<cam-4)rows.delete(k);
+ if(state!=='play')return;
+ // player
+ if(p.t<1){p.t=Math.min(1,p.t+dt/.12);p.x=p.fx+(p.tx-p.fx)*p.t;p.y=p.fy+(p.ty-p.fy)*p.t;
+  if(p.t>=1){const o=row(p.ty);if(p.ty>score){score=p.ty;$('score').textContent=score}
+   if(o.t==='river'){p.log=o.items.find(it=>p.x+.5>it.x&&p.x+.5<it.x+it.len)||null;if(!p.log)return die('splash')}
+   if(queued){const q=queued;queued=null;hop(q)}}}
+ else{const o=row(p.ty);if(o.t==='river'){p.x+=o.dir*o.sp*dt;if(p.x<-.6||p.x>COLS-.4)return die('swept')}}
+ const o=row(Math.round(p.y)),x0=p.x+.18,x1=p.x+.82;
+ if(o.t==='road')for(const it of o.items)if(x1>it.x&&x0<it.x+it.len)return die('squash');
+ if(o.t==='rail'&&o.train&&x1>o.train.x&&x0<o.train.x+o.train.len)return die('train');
+ // camera
+ const tgt=p.y-4;if(tgt>cam)cam+=(tgt-cam)*Math.min(1,dt*5);
+ if(started)cam+=(.28+Math.min(.55,score*.005))*dt;
+ if(p.y<cam-.3)die('slow')}
+
+// ---------- drawing ----------
+const sy=r=>H-(r-cam+1)*C;
+function rr(x,y,w,h,r){g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()}
+function tree(x,y){g.fillStyle='#0003';g.beginPath();g.ellipse(x+24,y+36,16,6,0,0,7);g.fill();g.fillStyle='#7a4b25';g.fillRect(x+18,y+24,8,14);g.fillStyle='#2f8f3a';g.beginPath();g.arc(x+22,y+18,15,0,7);g.fill();g.fillStyle='#3fae4a';g.beginPath();g.arc(x+18,y+14,9,0,7);g.fill()}
+function car(it,y,dir){const x=it.x*C,w=it.len*C;g.fillStyle='#0004';rr(x+3,y+9,w,30,8);
+ g.fillStyle='#222';for(const wx of it.len>2?[.15,.45,.8]:[.2,.75]){g.fillRect(x+wx*w-5,y+5,10,4);g.fillRect(x+wx*w-5,y+35,10,4)}
+ g.fillStyle=it.c;rr(x,y+8,w,28,8);
+ if(it.len>2){g.fillStyle='#ddd';rr(dir>0?x+4:x+14,y+11,w-18,22,4);g.fillStyle=it.c;rr(dir>0?x+w-16:x+2,y+10,14,24,5);g.fillStyle='#bfe6ff';g.fillRect(dir>0?x+w-8:x+4,y+13,4,18)}
+ else{g.fillStyle='#bfe6ff';rr(x+w*.28,y+12,w*.44,20,4);g.fillStyle=it.c;rr(x+w*.38,y+14,w*.24,16,3);g.fillStyle='#fff6b0';const hx=dir>0?x+w-5:x+1;g.fillRect(hx,y+11,4,5);g.fillRect(hx,y+28,4,5)}}
+function chicken(x,y){const t=p.t<1?Math.sin(p.t*Math.PI):0,cx=x+C/2,cy=y+C/2-t*10;
+ g.fillStyle='#0003';g.beginPath();g.ellipse(cx,y+C/2+12,13-t*4,5,0,0,7);g.fill();
+ if(state==='dead'&&(kind==='squash'||kind==='train')){g.fillStyle='#fff';g.beginPath();g.ellipse(cx,y+C/2,22,8,0,0,7);g.fill();g.fillStyle='#e63b2e';g.fillRect(cx-4,y+C/2-11,8,5);g.fillStyle='#ff9f1a';g.fillRect(cx+14,y+C/2-2,7,4);return}
+ if(state==='dead'&&(kind==='splash'||kind==='swept')){const k=Math.min(1,deathT*2);g.strokeStyle='#fff';g.lineWidth=3;for(let i=0;i<3;i++){g.globalAlpha=1-k*.8;g.beginPath();g.ellipse(cx,y+C/2,6+i*8+k*10,3+i*4+k*5,0,0,7);g.stroke()}g.globalAlpha=1;return}
+ const f=p.face;g.save();g.translate(cx,cy);g.rotate({u:0,r:Math.PI/2,d:Math.PI,l:-Math.PI/2}[f]);
+ g.fillStyle='#ff9f1a';g.fillRect(-9,10,5,6);g.fillRect(4,10,5,6);
+ g.fillStyle='#fff';rr(-14,-12,28,26,9);g.fillStyle='#ececec';rr(-16,-2,6,12,3);rr(10,-2,6,12,3);
+ g.fillStyle='#e63b2e';rr(-4,-20,8,10,3);g.fillStyle='#ff9f1a';rr(-4,-17,8,6,2);
+ g.fillStyle='#222';g.fillRect(-9,-8,4,4);g.fillRect(5,-8,4,4);g.restore()}
+function draw(){
+ g.fillStyle='#7cc35a';g.fillRect(0,0,W,H);
+ const r0=Math.floor(cam)-1,r1=Math.ceil(cam+VIS)+1;
+ for(let r=r1;r>=r0;r--){const o=row(r),y=sy(r);
+  if(o.t==='grass'){g.fillStyle=r%2?'#86cc63':'#7cc35a';g.fillRect(0,y,W,C);g.fillStyle='#0000000d';g.fillRect(0,y+C-3,W,3)}
+  else if(o.t==='road'){g.fillStyle='#4b5157';g.fillRect(0,y,W,C);const up=row(r+1);if(up.t==='road'){g.fillStyle='#e9e9e9';for(let x=8;x<W;x+=44)g.fillRect(x,y-1,22,3)}else{g.fillStyle='#9aa1a8';g.fillRect(0,y,W,3)}}
+  else if(o.t==='river'){g.fillStyle='#3f9be0';g.fillRect(0,y,W,C);g.fillStyle='#62b4ee';const ph=(performance.now()/600+r)%1;for(let x=-44;x<W;x+=88)g.fillRect(x+ph*44*o.dir+((r%2)*30),y+C/2,18,3);
+   for(const it of o.items){const x=it.x*C,w=it.len*C;g.fillStyle='#0003';rr(x+2,y+10,w,28,10);g.fillStyle='#8b5a2b';rr(x,y+7,w,28,10);g.fillStyle='#a8743d';g.fillRect(x+8,y+13,w-16,3);g.fillRect(x+14,y+25,w-30,3);g.fillStyle='#c8955a';g.beginPath();g.ellipse(o.dir>0?x+w-7:x+7,y+21,5,11,0,0,7);g.fill()}}
+  else{g.fillStyle='#a49a8c';g.fillRect(0,y,W,C);g.fillStyle='#6d4b2f';for(let x=4;x<W;x+=22)g.fillRect(x,y+6,10,C-12);g.fillStyle='#c9ced3';g.fillRect(0,y+12,W,4);g.fillRect(0,y+C-16,W,4)}}
+ for(let r=r1;r>=r0;r--){const o=row(r),y=sy(r);if(o.t==='grass')for(const c of o.trees)tree(c*C,y);
+  if(o.t==='rail'){const warn=o.train||o.timer<1.4,on=warn&&Math.floor(performance.now()/180)%2;g.fillStyle='#333';g.fillRect(6,y+4,6,C-8);g.fillStyle=on?'#ff3b2e':'#5a2a26';g.beginPath();g.arc(9,y+10,6,0,7);g.fill()}}
+ chicken(p.x*C,sy(p.y));
+ for(let r=r1;r>=r0;r--){const o=row(r),y=sy(r);
+  if(o.t==='road')for(const it of o.items)car(it,y,o.dir);
+  if(o.t==='rail'&&o.train){const x=o.train.x*C,w=o.train.len*C;g.fillStyle='#0004';g.fillRect(x+3,y+8,w,32);g.fillStyle='#c0392b';rr(x,y+4,w,34,6);g.fillStyle='#e8d3a7';for(let i=1;i<o.train.len/3;i++)g.fillRect(x+i*3*C-2,y+4,4,34);g.fillStyle='#bfe6ff';for(let i=0;i<o.train.len;i+=1.5)g.fillRect(x+i*C+12,y+10,22,8)}}}
+
+let last=performance.now();
+function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;update(dt);if(state==='dead')deathT+=dt;draw();requestAnimationFrame(frame)}
+
+// ---------- input ----------
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r'};
+const startAudio=()=>{if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}};
+addEventListener('keydown',e=>{const d=KM[e.code];
+ if(d){e.preventDefault();if(e.repeat)return;startAudio();if(state==='dead')return;hop(d)}
+ else if((e.code==='Space'||e.code==='Enter')&&state==='dead'&&!$('ov').hidden&&e.target!==$('go')){e.preventDefault();restart()}});
+let ts=null;const scr=$('screen');
+scr.addEventListener('pointerdown',e=>{if(e.target.closest('.ov'))return;ts={x:e.clientX,y:e.clientY}});
+scr.addEventListener('pointerup',e=>{if(!ts)return;startAudio();const dx=e.clientX-ts.x,dy=e.clientY-ts.y;ts=null;if(state==='dead')return;
+ if(Math.hypot(dx,dy)<24)hop('u');else if(Math.abs(dx)>Math.abs(dy))hop(dx>0?'r':'l');else hop(dy<0?'u':'d')});
+for(const b of document.querySelectorAll('.pad button'))b.addEventListener('pointerdown',e=>{e.preventDefault();startAudio();if(state!=='dead')hop(b.dataset.d)});
+function restart(){reset();$('ov').hidden=true;state='play';started=false}
+$('go').addEventListener('click',()=>{startAudio();if(state==='ready'){state='play';$('ov').hidden=true}else restart()});
+reset();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

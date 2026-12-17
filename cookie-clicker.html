@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Crumb Bakery</title>
+<meta name="claude:search" content="An idle clicker game where you tap a giant chocolate chip cookie to bake cookies, then spend them on helpers like whisks, mixers, bakers and ovens that bake automatically. Buy upgrades, catch lucky sprinkles for bonus frenzies, and watch your cookies-per-second climb. A cookie clicker style incremental game in a warm cocoa bakery setting.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7d9b8,#1d110b);--ink:light-dark(#2b170d,#fbe9d6);
+--panel:light-dark(#fff3e4,#2c1a10);--line:light-dark(#e3b98f,#4a2d1c);
+--cocoa:#5a2e17;--accent:#ff4f8b;--gold:#ffc23d;--mute:light-dark(#8a5a3c,#c79d7d)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Fredoka,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{background:var(--cocoa);color:#fbe9d6;padding:12px 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header h1{margin:0;font-size:clamp(26px,4vw,40px);line-height:1.05;font-weight:700;flex:1}
+header button{background:transparent;border:2px solid #fbe9d6aa;border-radius:12px;padding:8px 14px;min-height:44px}
+main{max-width:1240px;margin:0 auto;padding:16px;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:20px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{position:relative;border-radius:28px;overflow:hidden;min-height:520px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;
+background:radial-gradient(circle at 50% 55%,#ffcf8a 0,#f39a4b 38%,#a8481d 72%,#5a2e17 100%);color:#fff7ec}
+.count{text-align:center;text-shadow:0 2px 0 #0004;position:relative;z-index:2}
+.count b{display:block;font-size:clamp(36px,6vw,56px);line-height:1.05;font-weight:700}
+.count span{font-size:18px;opacity:.95}
+#cookie{width:min(72vw,340px);aspect-ratio:1;border:0;background:none;padding:0;margin:18px 0;border-radius:50%;transition:transform .08s;position:relative;z-index:2;filter:drop-shadow(0 14px 18px #3a1a0a80)}
+#cookie:hover{transform:scale(1.03)}#cookie:active{transform:scale(.95)}
+#cookie svg{width:100%;height:100%;display:block;animation:spin 60s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.rays{position:absolute;inset:-50%;background:repeating-conic-gradient(#fff2 0 8deg,#fff0 8deg 20deg);animation:spin 80s linear infinite;z-index:1}
+.pop{position:absolute;pointer-events:none;font-weight:700;font-size:24px;color:#fff;text-shadow:0 2px 0 #5a2e17;animation:up 1s ease-out forwards;z-index:5}
+@keyframes up{to{transform:translateY(-90px);opacity:0}}
+.crumb{position:absolute;width:10px;height:10px;border-radius:40%;background:#c47a35;pointer-events:none;z-index:4;animation:fall .9s ease-in forwards}
+@keyframes fall{to{transform:translate(var(--dx),160px) rotate(220deg);opacity:0}}
+#sprinkle{position:absolute;width:76px;height:76px;border:0;background:none;padding:0;z-index:6;display:none;animation:bob 1.2s ease-in-out infinite alternate}
+@keyframes bob{to{transform:translateY(-10px) rotate(20deg)}}
+#buff{position:relative;z-index:2;background:var(--accent);color:#fff;border-radius:999px;padding:6px 16px;font-weight:600;display:none}
+.shelf{position:relative;z-index:2;display:flex;flex-wrap:wrap;gap:4px;justify-content:center;max-width:460px;margin-top:10px}
+.shelf svg{width:26px;height:26px}
+aside{display:flex;flex-direction:column;gap:16px}
+.card{background:var(--panel);border:2px solid var(--line);border-radius:22px;padding:16px}
+.card h2{margin:0 0 10px;font-size:22px;font-weight:600}
+.ups{display:flex;flex-wrap:wrap;gap:8px;min-height:56px}
+.ups button{width:56px;height:56px;border-radius:14px;border:2px solid var(--line);background:var(--bg);padding:6px;position:relative}
+.ups button svg{width:100%;height:100%}
+.ups button.no{opacity:.45}
+.ups .empty{color:var(--mute);font-size:15px;align-self:center}
+.tip{font-size:14px;color:var(--mute);min-height:2.6em;margin:10px 0 0}
+.bld{display:flex;flex-direction:column;gap:8px}
+.bld button{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:start;background:var(--bg);border:2px solid var(--line);border-radius:16px;padding:8px 12px;min-height:64px}
+.bld button:not(.no):hover{border-color:var(--accent)}
+.bld button.no{opacity:.5;cursor:default}
+.bld button.hide svg{filter:brightness(0) opacity(.3)}
+.bld svg{width:52px;height:52px}
+.bld .n{font-size:18px;font-weight:600;line-height:1.1}
+.bld .d{font-size:13px;color:var(--mute)}
+.bld .c{font-weight:600;color:#c4512a}
+.bld .q{font-size:30px;font-weight:700;opacity:.4}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 16px;font-size:15px}
+.stats b{display:block;font-size:20px}
+dialog{border:0;border-radius:22px;padding:24px;background:var(--panel);color:var(--ink);max-width:340px}
+dialog::backdrop{background:#0008}
+dialog .row{display:flex;gap:10px;margin-top:18px}
+dialog button{flex:1;min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--bg)}
+dialog .warn{background:var(--accent);border-color:var(--accent);color:#fff}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Crumb Bakery</h1>
+  <button id="reset" type="button">Start over</button>
+</header>
+<main>
+  <section class="stage" id="stage">
+    <div class="rays"></div>
+    <div class="count"><b id="cnt">0 cookies</b><span id="cps">0 per second</span></div>
+    <button id="cookie" type="button" aria-label="Bake a cookie">
+      <svg viewBox="0 0 200 200">
+        <circle cx="100" cy="100" r="92" fill="#b86b2b"/>
+        <circle cx="100" cy="100" r="86" fill="#d9944a"/>
+        <path d="M30 80q20-30 50-40M120 160q30-10 45-40" stroke="#e8ad66" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <g fill="#4a2414">
+          <path d="M60 58l14-6 8 12-10 10-13-3z"/><path d="M120 50l13 2 3 13-12 5-8-9z"/>
+          <path d="M140 100l12 4-1 14-13 2-4-11z"/><path d="M88 100l14-4 7 12-9 10-13-5z"/>
+          <path d="M50 118l12 2 2 12-11 5-8-9z"/><path d="M100 150l13-3 6 11-9 9-12-6z"/>
+          <path d="M138 140l9 2 1 9-8 3-5-7z"/><path d="M76 145l8 2-1 9-8 1-3-7z"/>
+        </g>
+        <g fill="#6b3a1f" opacity=".5"><circle cx="70" cy="95" r="3"/><circle cx="125" cy="85" r="3"/><circle cx="110" cy="128" r="2.5"/><circle cx="150" cy="75" r="2.5"/><circle cx="45" cy="95" r="2"/></g>
+      </svg>
+    </button>
+    <div id="buff"></div>
+    <div class="shelf" id="shelf"></div>
+    <button id="sprinkle" type="button" aria-label="Lucky sprinkle">
+      <svg viewBox="0 0 100 100"><path d="M50 4l12 30 32 3-24 21 8 32-28-17-28 17 8-32L6 37l32-3z" fill="#ffc23d" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><g stroke-width="5" stroke-linecap="round"><path d="M40 45l6 4" stroke="#ff4f8b"/><path d="M56 42l5-5" stroke="#4fc3ff"/><path d="M50 60l7 3" stroke="#7a3cff"/></g></svg>
+    </button>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Upgrades</h2>
+      <div class="ups" id="ups"></div>
+      <p class="tip" id="tip">Hover or focus an upgrade to see what it does.</p>
+    </div>
+    <div class="card">
+      <h2>Helpers</h2>
+      <div class="bld" id="bld"></div>
+    </div>
+    <div class="card">
+      <h2>Stats</h2>
+      <div class="stats" id="stats"></div>
+    </div>
+  </aside>
+</main>
+<dialog id="dlg">
+  <p style="margin:0;font-size:18px">Throw out every cookie, helper and upgrade and start a fresh bakery?</p>
+  <div class="row"><button id="no" type="button">Keep baking</button><button id="yes" class="warn" type="button">Start over</button></div>
+</dialog>
+<script>
+{
+const ico={
+ whisk:'<svg viewBox="0 0 60 60"><rect x="27" y="34" width="6" height="22" rx="3" fill="#8a5a3c"/><g fill="none" stroke="#9aa7b3" stroke-width="3"><ellipse cx="30" cy="18" rx="12" ry="16"/><ellipse cx="30" cy="18" rx="5" ry="16"/></g></svg>',
+ mixer:'<svg viewBox="0 0 60 60"><rect x="8" y="50" width="44" height="6" rx="3" fill="#c4512a"/><path d="M14 50V14q0-8 10-8h22v14H24v30z" fill="#ff4f8b"/><path d="M26 30h20l-3 18H29z" fill="#cfd6dd"/><rect x="34" y="20" width="3" height="12" fill="#888"/></svg>',
+ baker:'<svg viewBox="0 0 60 60"><path d="M16 22q-6-14 8-14 6-8 12 0 14 0 8 14z" fill="#fff" stroke="#ddd" stroke-width="2"/><circle cx="30" cy="32" r="11" fill="#f0b889"/><circle cx="26" cy="31" r="1.6" fill="#2b170d"/><circle cx="34" cy="31" r="1.6" fill="#2b170d"/><path d="M26 36q4 3 8 0" stroke="#2b170d" stroke-width="1.6" fill="none"/><path d="M12 58q0-14 18-14t18 14z" fill="#fff" stroke="#ddd" stroke-width="2"/></svg>',
+ oven:'<svg viewBox="0 0 60 60"><path d="M6 54V30q0-22 24-22t24 22v24z" fill="#b5462b"/><g stroke="#7d2c19" stroke-width="2"><path d="M6 30h48M6 42h48M18 8v22M42 8v22M30 30v12M18 42v12M42 42v12"/></g><path d="M18 54V40q0-10 12-10t12 10v14z" fill="#2b170d"/><path d="M24 54q2-8 6-10 4 2 6 10z" fill="#ffc23d"/></svg>',
+ van:'<svg viewBox="0 0 60 60"><path d="M4 42V18h34l10 10h8v14z" fill="#4fc3ff"/><rect x="38" y="20" width="8" height="8" fill="#dff4ff"/><circle cx="16" cy="44" r="6" fill="#2b170d"/><circle cx="44" cy="44" r="6" fill="#2b170d"/><circle cx="20" cy="30" r="6" fill="#d9944a"/><circle cx="18" cy="29" r="1.4" fill="#4a2414"/><circle cx="22" cy="32" r="1.4" fill="#4a2414"/></svg>',
+ factory:'<svg viewBox="0 0 60 60"><path d="M4 56V30l12-8v8l12-8v8l12-8v34z" fill="#7a3cff"/><rect x="42" y="8" width="8" height="48" fill="#5b2bc4"/><circle cx="46" cy="5" r="4" fill="#cfd6dd"/><rect x="10" y="38" width="6" height="6" fill="#ffc23d"/><rect x="22" y="38" width="6" height="6" fill="#ffc23d"/><rect x="34" y="38" width="6" height="6" fill="#ffc23d"/></svg>',
+ farm:'<svg viewBox="0 0 60 60"><rect x="0" y="44" width="60" height="16" fill="#6aa84f"/><g stroke="#3f7a2b" stroke-width="3"><path d="M12 46V20M30 46V14M48 46V22"/></g><g fill="#fff"><rect x="7" y="14" width="10" height="10" rx="2"/><rect x="25" y="8" width="10" height="10" rx="2"/><rect x="43" y="16" width="10" height="10" rx="2"/></g></svg>',
+ rocket:'<svg viewBox="0 0 60 60"><path d="M30 2q14 12 10 38H20Q16 14 30 2z" fill="#eef2f5"/><circle cx="30" cy="22" r="6" fill="#4fc3ff" stroke="#9aa7b3" stroke-width="2"/><path d="M20 30l-8 14h10zM40 30l8 14H38z" fill="#ff4f8b"/><path d="M24 42h12l-6 16z" fill="#ffc23d"/></svg>',
+ portal:'<svg viewBox="0 0 60 60"><circle cx="30" cy="30" r="26" fill="#2b0f4a"/><circle cx="30" cy="30" r="18" fill="none" stroke="#c48bff" stroke-width="4" stroke-dasharray="10 6"/><circle cx="30" cy="30" r="9" fill="#d9944a"/><circle cx="27" cy="28" r="1.6" fill="#4a2414"/><circle cx="33" cy="32" r="1.6" fill="#4a2414"/></svg>'
+};
+const B=[
+ {id:'whisk',n:'Whisk',d:'Stirs up a crumb now and then',c:15,p:.1},
+ {id:'mixer',n:'Stand mixer',d:'Whips dough while you rest',c:100,p:1},
+ {id:'baker',n:'Apprentice baker',d:'Eager hands, warm cookies',c:1100,p:8},
+ {id:'oven',n:'Brick oven',d:'Bakes trays by the dozen',c:12000,p:47},
+ {id:'van',n:'Delivery van',d:'Sells cookies, brings back dough',c:130000,p:260},
+ {id:'factory',n:'Cookie factory',d:'Conveyor belts of chocolate chip',c:1.4e6,p:1400},
+ {id:'farm',n:'Sugar fields',d:'Grows the sweet stuff at the source',c:2e7,p:7800},
+ {id:'rocket',n:'Orbital bakery',d:'Zero-gravity, perfectly round',c:3.3e8,p:44000},
+ {id:'portal',n:'Dough portal',d:'Cookies from a parallel kitchen',c:5.1e9,p:260000}
+];
+const U=[];
+const clickIco='<svg viewBox="0 0 60 60"><path d="M22 6v28l-6-6q-6-2-6 4l14 20h22l4-20q0-6-6-6H34V6q0-6-6-6t-6 6z" fill="#f0b889" stroke="#8a5a3c" stroke-width="2"/></svg>';
+[[100,'Floured fingers'],[500,'Strong wrists'],[1e4,'Double-handed'],[1e5,'Golden rolling pin'],[1e7,'Master touch'],[1e9,'Legendary palm']].forEach(([c,n],i)=>
+ U.push({id:'click'+i,n,ico:clickIco,c,t:`Clicking bakes twice as much${i>=2?', plus 1% of your per-second rate':''}.`,ok:s=>s.clicks>=(i?i*50:1)}));
+B.forEach((b,bi)=>[1,5,25,50].forEach((need,k)=>
+ U.push({id:b.id+k,n:['Better','Bigger','Smarter','Perfect'][k]+' '+b.n.toLowerCase(),ico:b.id,b:b.id,c:b.c*[10,50,500,5e4][k],t:`${b.n}s bake twice as fast.`,ok:s=>(s.own[b.id]||0)>=need})));
+const KEY='crumb-bakery-v1';
+const fresh=()=>({cookies:0,total:0,clicks:0,own:{},ups:[],t:Date.now(),start:Date.now(),spr:0});
+let S=fresh(),frenzy=0,frenzyEnd=0,lastDraw='';
+const $=i=>document.getElementById(i);
+const fmt=n=>{if(n<1e3)return n<10&&n%1?n.toFixed(1):Math.floor(n).toLocaleString();const u=['','thousand','million','billion','trillion','quadrillion','quintillion','sextillion'];let i=Math.floor(Math.log10(n)/3);if(i<2)return Math.floor(n).toLocaleString();i=Math.min(i,u.length-1);return (n/10**(i*3)).toFixed(2)+' '+u[i]};
+const has=id=>S.ups.includes(id);
+const mult=b=>2**[0,1,2,3].filter(k=>has(b+k)).length;
+const baseCps=()=>B.reduce((a,b)=>a+(S.own[b.id]||0)*b.p*mult(b.id),0);
+const cps=()=>baseCps()*(frenzy&&Date.now()<frenzyEnd?7:1);
+const perClick=()=>{const n=U.filter(u=>u.id.startsWith('click')&&has(u.id)).length;return 2**n+(n>=3?cps()*.01*(n-2):0)};
+const cost=b=>Math.ceil(b.c*1.15**(S.own[b.id]||0));
+function add(n){S.cookies+=n;S.total+=n}
+function save(){S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(d){
+ let s=d&&d.own?d:null;
+ if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+ if(s&&s.own){S=Object.assign(fresh(),s);const away=Math.min((Date.now()-S.t)/1000,8*3600);if(away>5){const got=baseCps()*away*.5;if(got>0){add(got);toast(`While you were away your helpers baked ${fmt(got)} cookies`)}}}
+}
+function toast(msg){const b=$('buff');b.textContent=msg;b.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>{if(!(frenzy&&Date.now()<frenzyEnd))b.style.display='none'},4000)}
+function pop(x,y,txt){const st=$('stage'),r=st.getBoundingClientRect(),e=document.createElement('div');e.className='pop';e.textContent=txt;e.style.left=(x-r.left-20)+'px';e.style.top=(y-r.top-20)+'px';st.append(e);setTimeout(()=>e.remove(),1000);
+ for(let i=0;i<4;i++){const c=document.createElement('div');c.className='crumb';c.style.left=(x-r.left)+'px';c.style.top=(y-r.top)+'px';c.style.setProperty('--dx',(Math.random()*120-60)+'px');st.append(c);setTimeout(()=>c.remove(),900)}}
+$('cookie').addEventListener('click',e=>{const v=perClick();add(v);S.clicks++;let x=e.clientX,y=e.clientY;if(!x&&!y){const r=e.currentTarget.getBoundingClientRect();x=r.left+r.width/2;y=r.top+r.height/2}pop(x,y,'+'+fmt(v));draw()});
+function buyB(id){const b=B.find(x=>x.id===id),c=cost(b);if(S.cookies<c)return;S.cookies-=c;S.own[id]=(S.own[id]||0)+1;draw(true)}
+function buyU(id){const u=U.find(x=>x.id===id);if(!u||has(id)||S.cookies<u.c)return;S.cookies-=u.c;S.ups.push(id);draw(true)}
+$('bld').addEventListener('click',e=>{const b=e.target.closest('button');if(b)buyB(b.dataset.id)});
+$('ups').addEventListener('click',e=>{const b=e.target.closest('button');if(b)buyU(b.dataset.id)});
+const showTip=e=>{const b=e.target.closest('#ups button');if(!b)return;const u=U.find(x=>x.id===b.dataset.id);$('tip').textContent=`${u.n} · ${fmt(u.c)} cookies — ${u.t}`};
+$('ups').addEventListener('pointerover',showTip);$('ups').addEventListener('focusin',showTip);
+function avail(){return U.filter(u=>!has(u.id)&&u.ok(S)).sort((a,b)=>a.c-b.c)}
+function draw(force){
+ $('cnt').textContent=fmt(S.cookies)+(Math.floor(S.cookies)===1?' cookie':' cookies');
+ $('cps').textContent=fmt(cps())+' per second'+(frenzy&&Date.now()<frenzyEnd?' (×7 frenzy!)':'');
+ document.title=fmt(S.cookies)+' cookies · Crumb Bakery';
+ const av=avail(),sig=JSON.stringify([S.own,av.map(u=>u.id)]);
+ if(force||sig!==lastDraw){lastDraw=sig;
+  $('ups').innerHTML=av.length?av.slice(0,12).map(u=>`<button type="button" data-id="${u.id}" aria-label="${u.n}, ${fmt(u.c)} cookies">${u.ico.startsWith('<')?u.ico:ico[u.ico]}</button>`).join(''):'<span class="empty">Keep baking to unlock upgrades.</span>';
+  let shown=0;
+  $('bld').innerHTML=B.map((b,i)=>{const o=S.own[b.id]||0,seen=o||i===0||(S.own[B[i-1].id]||0)>0||S.total>=b.c*.5;if(!seen&&shown++)return'';
+   return `<button type="button" data-id="${b.id}" class="${seen?'':'hide'}">${ico[b.id]}<span><span class="n">${seen?b.n:'???'}</span><br><span class="d">${seen?b.d+' · '+fmt(b.p*mult(b.id))+'/s each':'Not yet discovered'}</span><br><span class="c" data-c="${b.id}"></span></span><span class="q">${o||''}</span></button>`}).join('');
+  $('shelf').innerHTML=B.filter(b=>S.own[b.id]).map(b=>ico[b.id].repeat(Math.min(S.own[b.id],6))).join('');
+ }
+ document.querySelectorAll('#bld button').forEach(el=>{const b=B.find(x=>x.id===el.dataset.id),c=cost(b);el.classList.toggle('no',S.cookies<c);const s=el.querySelector('.c');if(s)s.textContent=fmt(c)+' cookies'});
+ document.querySelectorAll('#ups button').forEach(el=>el.classList.toggle('no',S.cookies<U.find(x=>x.id===el.dataset.id).c));
+ const m=Math.floor((Date.now()-S.start)/60000);
+ $('stats').innerHTML=[['Baked all time',fmt(S.total)],['Cookie clicks',fmt(S.clicks)],['Per click',fmt(perClick())],['Helpers owned',fmt(Object.values(S.own).reduce((a,b)=>a+b,0))],['Upgrades',S.ups.length+' / '+U.length],['Lucky sprinkles',S.spr],['Baking for',m<60?m+' min':Math.floor(m/60)+' h '+m%60+' min']].map(([k,v])=>`<div>${k}<b>${v}</b></div>`).join('');
+}
+// lucky sprinkle
+function spawnSprinkle(){const s=$('sprinkle'),st=$('stage');s.style.left=(10+Math.random()*70)+'%';s.style.top=(10+Math.random()*70)+'%';s.style.display='block';clearTimeout(s.t);s.t=setTimeout(()=>s.style.display='none',12000);setTimeout(spawnSprinkle,60000+Math.random()*90000)}
+$('sprinkle').addEventListener('click',e=>{const s=e.currentTarget;s.style.display='none';S.spr++;
+ if(Math.random()<.5||baseCps()===0){const got=Math.max(13,Math.min(S.cookies*.15,baseCps()*900)+13);add(got);pop(e.clientX,e.clientY,'Lucky! +'+fmt(got));toast(`Lucky sprinkle: +${fmt(got)} cookies`)}
+ else{frenzy=1;frenzyEnd=Date.now()+77000;const b=$('buff');b.textContent='Frenzy! Baking ×7 for 77 seconds';b.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>{frenzy=0;b.style.display='none'},77000)}
+ draw(true)});
+// reset
+$('reset').addEventListener('click',()=>$('dlg').showModal());
+$('no').addEventListener('click',()=>$('dlg').close());
+$('yes').addEventListener('click',()=>{S=fresh();frenzy=0;save();$('dlg').close();draw(true)});
+document.addEventListener('keydown',e=>{if(e.code==='Space'&&e.target===document.body){e.preventDefault();$('cookie').click()}});
+function start(d){
+ load(d);
+ let last=performance.now();
+ setInterval(()=>{const now=performance.now();add(cps()*(now-last)/1000);last=now;draw()},100);
+ setInterval(save,5000);addEventListener('pagehide',save);addEventListener('visibilitychange',()=>document.hidden&&save());
+ setTimeout(spawnSprinkle,30000+Math.random()*30000);
+ window.claude?.hot?.snapshot?.(()=>({...S,t:Date.now()}));
+ draw(true);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>

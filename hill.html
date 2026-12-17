@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ridge Rider</title>
+<meta name="claude:search" content="Ridge Rider is a side-scrolling physics driving game. Drive a little red buggy over endless rolling hills, balancing gas and brake so you don't flip, tilting in mid-air, and grabbing fuel cans before the tank runs dry. A hill climbing car game with bouncy suspension, keyboard controls and on-screen gas and brake pedals.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Nunito+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4dcae;--ink:#2a1d12;--red:#d7261e;--panel:#fff1d6;--line:#d9b77f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+header{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+h1{margin:0;font:clamp(32px,6vw,48px)/1.05 "Russo One",sans-serif;color:var(--red);flex:1}
+header a{color:var(--ink);font-weight:700;text-decoration:none}header a:hover{text-decoration:underline}
+.screen{position:relative;aspect-ratio:16/9;max-height:78vh;width:100%;border:5px solid #2a1d12;border-radius:14px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;background:#8fd0f5}
+canvas{display:block;width:100%;height:100%}
+@media(max-width:600px){.screen{aspect-ratio:3/4;max-height:70vh}}
+.hud{position:absolute;left:12px;right:12px;top:10px;display:flex;gap:16px;align-items:center;flex-wrap:wrap;pointer-events:none;font-weight:700;text-shadow:0 1px 0 #fff8}
+.dist{font:clamp(22px,4vw,32px)/1 "Russo One",sans-serif}
+.fuel{display:flex;align-items:center;gap:8px}
+.tank{width:clamp(90px,18vw,160px);height:14px;border:3px solid var(--ink);border-radius:8px;background:#fff8;overflow:hidden}
+.tank i{display:block;height:100%;width:100%;background:#3fae4a}
+.best{margin-inline-start:auto}
+.ped{position:absolute;bottom:12px;width:clamp(66px,16vw,120px);height:clamp(66px,16vw,120px);border-radius:18px;border:3px solid #2a1d12;font:clamp(16px,2.6vw,20px) "Russo One",sans-serif;color:#fff;cursor:pointer;opacity:.88;touch-action:none;user-select:none;-webkit-user-select:none}
+#brake{left:12px;background:#5b5f66}#gas{right:12px;background:#3fae4a}
+.ped.on{opacity:1;transform:scale(.95)}
+.ov{position:absolute;inset:0;display:grid;place-items:center;text-align:center;background:#2a1d1299;color:#fff;padding:20px}
+.ov[hidden]{display:none}
+.ov h2{margin:0 0 6px;font:clamp(32px,6vw,54px)/1.05 "Russo One",sans-serif;color:#ffcf4a;text-shadow:0 4px 0 #0006}
+.ov p{margin:0 0 16px;max-width:40ch;font-weight:700}
+.btn{font:22px "Russo One",sans-serif;color:#fff;background:var(--red);border:0;border-radius:12px;padding:10px 30px;min-height:52px;cursor:pointer;box-shadow:0 5px 0 #8f1813}
+.btn:focus-visible,.ped:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.help{margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:12px 16px;font-size:15px}
+kbd{font:700 13px "Nunito Sans",sans-serif;background:#fff;border:1px solid var(--line);border-bottom-width:3px;border-radius:4px;padding:1px 6px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Ridge Rider</h1><a href="index.html">← All games</a></header>
+  <div class="screen" id="screen">
+    <canvas id="c"></canvas>
+    <div class="hud">
+      <div class="dist" id="dist">0 m</div>
+      <div class="fuel">Fuel <div class="tank"><i id="tank"></i></div></div>
+      <div class="best" id="best">Best 0 m</div>
+    </div>
+    <button class="ped" id="brake" type="button" data-k="brake">BRAKE</button>
+    <button class="ped" id="gas" type="button" data-k="gas">GAS</button>
+    <div class="ov" id="ov"><div><h2 id="ovt">Ridge Rider</h2><p id="ovp">Take the little red buggy as far over the hills as it will go. Mind the fuel — and don't land on your head.</p><button class="btn" id="go" type="button">Drive</button></div></div>
+  </div>
+  <div class="help"><b>Gas</b> <kbd>→</kbd> or <kbd>D</kbd> · <b>Brake / reverse</b> <kbd>←</kbd> or <kbd>A</kbd> · or hold the pedals on screen. In the air, gas tips the nose up and brake tips it down. Grab the yellow cans to refuel. <kbd>R</kbd> restarts.</div>
+</div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const cv=$('c'),g=cv.getContext('2d');
+let Wd=800,Hd=450,dpr=1;
+function resize(){dpr=Math.min(2,devicePixelRatio||1);Wd=cv.clientWidth||800;Hd=cv.clientHeight||450;cv.width=Math.round(Wd*dpr);cv.height=Math.round(Hd*dpr)}
+const ro=new ResizeObserver(resize);ro.observe(cv);resize();
+
+// ---------- world (y is up) ----------
+const f=t=>.6*Math.sin(t*.0042)+.3*Math.sin(t*.0107+1.3)+.12*Math.sin(t*.029+.7),F0=f(0);
+const ground=x=>{const d=Math.max(0,x-500);return Math.min(150,20+d*.011)*(f(d)-F0)};
+const slope=x=>(ground(x+1)-ground(x-1))/2;
+const WH=[[-40,-16],[40,-16]],RAD=17,HEAD=[-6,34],ROOF=[[ -22,30],[14,28]];
+const Gv=900,K=1500,CD=50,MU=1.15,ENG=1150,I=1000;
+let car,cans,best=0,state='menu',keys={},endT=0,air=0;
+try{best=+localStorage.getItem('ridge-best')||0}catch(e){}
+function reset(){car={x:200,y:ground(200)+RAD+16,a:0,vx:0,vy:0,w:0,fuel:1,wr:0,sus:[0,0]};cans=[];let x=1300;for(let i=0;i<200;i++){cans.push({x,got:0});x+=1300+i*90}endT=0;air=0}
+reset();
+
+function step(h){
+ const gas=(keys.gas&&car.fuel>0&&state==='play')?1:0,brk=(keys.brake&&state==='play')?1:0;
+ const c=Math.cos(car.a),s=Math.sin(car.a);let fx=-car.vx*Math.abs(car.vx)*.0013,fy=-Gv,tq=0,touch=0;
+ WH.forEach(([lx,ly],i)=>{const rx=lx*c-ly*s,ry=lx*s+ly*c,wx=car.x+rx,wy=car.y+ry;
+  const sl=slope(wx),nl=Math.hypot(1,sl),nx=-sl/nl,ny=1/nl,pen=RAD-(wy-ground(wx))*ny;
+  car.sus[i]=Math.max(0,pen);
+  if(pen>0){touch++;
+   const pvx=car.vx-car.w*ry,pvy=car.vy+car.w*rx,vn=pvx*nx+pvy*ny;
+   const Fn=Math.max(0,K*pen-CD*vn),tx=ny,ty=-nx,vt=pvx*tx+pvy*ty;
+   let Ft=gas*ENG*.5;
+   if(brk)Ft-=vt>40?ENG*.8:ENG*.35;
+   if(!gas&&!brk)Ft-=vt*.6;
+   Ft=Math.max(-MU*Fn,Math.min(MU*Fn,Ft));
+   const Fx=Fn*nx+Ft*tx,Fy=Fn*ny+Ft*ty;fx+=Fx;fy+=Fy;tq+=rx*Fy-ry*Fx;
+   if(pen>RAD*.7){const k=pen-RAD*.7;car.x+=nx*k;car.y+=ny*k}}});
+ if(touch)tq+=(gas-brk*.6)*650;else tq+=(gas-brk)*4200;
+ tq-=car.w*(touch?0:300);
+ car.vx+=fx*h;car.vy+=fy*h;car.w+=tq/I*h;
+ car.x+=car.vx*h;car.y+=car.vy*h;car.a+=car.w*h;
+ car.wr-=(touch?car.vx:car.vx*.98)*h/RAD;
+ if(state==='play')car.fuel=Math.max(0,car.fuel-h*(gas?.024:.007));
+ return touch}
+
+function local(p){const c=Math.cos(car.a),s=Math.sin(car.a);return[car.x+p[0]*c-p[1]*s,car.y+p[0]*s+p[1]*c]}
+function update(dt){
+ let touch=0;const n=10;for(let i=0;i<n;i++)touch=step(dt/n);
+ air=touch?0:air+dt;
+ if(state!=='play')return;
+ for(const p of[HEAD,...ROOF]){const[x,y]=local(p);if(y-ground(x)<4)return end('Flipped over!','Your driver took a tumble')}
+ for(const c of cans)if(!c.got&&Math.abs(c.x-car.x)<45&&Math.abs(ground(c.x)+20-car.y)<70){c.got=1;car.fuel=1;beep(660,.15);beep(990,.2)}
+ if(car.fuel<=0&&Math.abs(car.vx)<8){endT+=dt;if(endT>1.5)end('Out of fuel','The tank ran dry')}else endT=0;
+ const m=dist();$('dist').textContent=m+' m';const t=$('tank');t.style.width=car.fuel*100+'%';t.style.background=car.fuel>.5?'#3fae4a':car.fuel>.2?'#f2b134':'#d7261e'}
+const dist=()=>Math.max(0,Math.floor((car.x-200)/40));
+function end(t,why){state='over';const m=dist();let msg=`${why} after ${m} m.`;if(m>best){best=m;msg+=' New best!';try{localStorage.setItem('ridge-best',best)}catch(e){}}else msg+=` Best: ${best} m.`;
+ $('best').textContent='Best '+best+' m';beep(140,.4,'sawtooth');
+ setTimeout(()=>{$('ovt').textContent=t;$('ovp').textContent=msg;$('go').textContent='Drive again';$('ov').hidden=false;$('go').focus()},600)}
+function start(){reset();state='play';$('ov').hidden=true;if(!ac)try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+let ac=null;function beep(fq,d,type='square',v=.05){if(!ac)return;try{const o=ac.createOscillator(),gn=ac.createGain();o.type=type;o.frequency.value=fq;gn.gain.value=v;gn.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(gn).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+
+// ---------- render ----------
+let camX=0,camY=0;
+function draw(){
+ const Z=Hd/430;g.setTransform(dpr,0,0,dpr,0,0);
+ const tx=car.x+Math.max(-150,Math.min(260,car.vx*.35))-Wd*.38/Z;camX+=(tx-camX)*.12;camY+=(car.y-camY)*.08;
+ const X=wx=>(wx-camX)*Z,Y=wy=>Hd*.58-(wy-camY)*Z;
+ const sk=g.createLinearGradient(0,0,0,Hd);sk.addColorStop(0,'#6ec3f4');sk.addColorStop(1,'#fbe7c2');g.fillStyle=sk;g.fillRect(0,0,Wd,Hd);
+ g.fillStyle='#fff6d0';g.beginPath();g.arc(Wd*.82,Hd*.18,Hd*.07,0,7);g.fill();
+ for(const[k,col,base,amp]of[[.15,'#b9c7d6',.42,60],[.35,'#93b58a',.55,45]]){g.fillStyle=col;g.beginPath();g.moveTo(0,Hd);
+  for(let sx=0;sx<=Wd+10;sx+=10){const w=(sx/Z+camX*k);g.lineTo(sx,Hd*base-(Math.sin(w*.004)*amp+Math.sin(w*.011+2)*amp*.4)*Z)}g.lineTo(Wd,Hd);g.fill()}
+ g.fillStyle='#8a5a33';g.beginPath();g.moveTo(0,Hd);for(let sx=0;sx<=Wd+8;sx+=6)g.lineTo(sx,Y(ground(camX+sx/Z)));g.lineTo(Wd,Hd);g.fill();
+ g.strokeStyle='#5bb043';g.lineWidth=12*Z;g.lineJoin='round';g.beginPath();for(let sx=0;sx<=Wd+8;sx+=6){const y=Y(ground(camX+sx/Z))+5*Z;sx?g.lineTo(sx,y):g.moveTo(sx,y)}g.stroke();
+ // distance posts every 100 m
+ g.font=`700 ${Math.round(13*Z)}px "Nunito Sans",sans-serif`;g.textAlign='center';
+ for(let m=Math.ceil((camX-200)/4000)*100;m*40+200<camX+Wd/Z+100;m+=100){if(m<=0)continue;const wx=m*40+200,x=X(wx),y=Y(ground(wx));g.fillStyle='#6b4423';g.fillRect(x-2*Z,y-46*Z,4*Z,46*Z);g.fillStyle='#fff';g.fillRect(x-24*Z,y-62*Z,48*Z,20*Z);g.fillStyle='#2a1d12';g.fillText(m+' m',x,y-47*Z)}
+ for(const c of cans){if(c.got||c.x<camX-50||c.x>camX+Wd/Z+50)continue;const x=X(c.x),y=Y(ground(c.x))-4*Z;g.save();g.translate(x,y);g.scale(Z,Z);g.fillStyle='#ffc23d';g.strokeStyle='#2a1d12';g.lineWidth=2.5;g.beginPath();g.moveTo(-11,0);g.lineTo(11,0);g.lineTo(11,-26);g.lineTo(4,-32);g.lineTo(-11,-32);g.closePath();g.fill();g.stroke();g.fillRect(-6,-38,7,6);g.strokeRect(-6,-38,7,6);g.fillStyle='#2a1d12';g.font='700 14px "Russo One",sans-serif';g.fillText('F',0,-10);g.restore()}
+ // car (local y-up)
+ g.save();g.translate(X(car.x),Y(car.y));g.scale(Z,-Z);g.rotate(car.a);g.lineJoin='round';
+ g.strokeStyle='#2a1d12';g.lineWidth=5;
+ WH.forEach(([lx,ly],i)=>{g.beginPath();g.moveTo(lx*.7,-4);g.lineTo(lx,ly+car.sus[i]*.3);g.stroke()});
+ g.lineWidth=3;g.fillStyle='#d7261e';g.beginPath();g.moveTo(-54,-6);g.lineTo(54,-6);g.lineTo(56,8);g.lineTo(30,14);g.lineTo(10,16);g.lineTo(-16,16);g.lineTo(-24,10);g.lineTo(-54,12);g.closePath();g.fill();g.stroke();
+ g.fillStyle='#a51b15';g.fillRect(-50,-2,100,4);
+ g.strokeStyle='#2a1d12';g.lineWidth=4;g.beginPath();g.moveTo(-26,12);g.lineTo(-22,40);g.lineTo(2,40);g.lineTo(10,16);g.stroke();
+ g.fillStyle='#3a6ea5';g.fillRect(-14,14,14,12);
+ g.fillStyle='#fff';g.beginPath();g.arc(-6,30,9,0,7);g.fill();g.lineWidth=2.5;g.stroke();g.fillStyle='#2a1d12';g.beginPath();g.moveTo(-1,26);g.lineTo(4,32);g.lineTo(2,35);g.lineTo(-4,33);g.closePath();g.fill();
+ g.fillStyle='#ffe58a';g.fillRect(50,2,6,5);
+ WH.forEach(([lx,ly],i)=>{const y=ly+car.sus[i]*.3;g.save();g.translate(lx,y);g.rotate(car.wr);g.fillStyle='#222';g.beginPath();g.arc(0,0,RAD,0,7);g.fill();g.fillStyle='#bfc5cc';g.beginPath();g.arc(0,0,8,0,7);g.fill();g.strokeStyle='#555';g.lineWidth=3;for(let k=0;k<3;k++){g.rotate(2.094);g.beginPath();g.moveTo(0,0);g.lineTo(0,8);g.stroke()}g.restore()});
+ g.restore();
+ if(state==='play'&&air>.6){g.font=`${Math.round(20*Z)}px "Russo One",sans-serif`;g.fillStyle='#fff';g.strokeStyle='#2a1d12';g.lineWidth=4;g.textAlign='center';const t=`Air ${air.toFixed(1)}s`;g.strokeText(t,Wd/2,Hd*.2);g.fillText(t,Wd/2,Hd*.2)}
+}
+let last=performance.now();
+function frame(now){const dt=Math.min(.033,(now-last)/1000);last=now;update(dt);draw();requestAnimationFrame(frame)}
+requestAnimationFrame(frame);
+
+// ---------- input ----------
+const KM={ArrowRight:'gas',KeyD:'gas',ArrowUp:'gas',ArrowLeft:'brake',KeyA:'brake',ArrowDown:'brake'};
+addEventListener('keydown',e=>{const k=KM[e.code];if(k){e.preventDefault();keys[k]=true;$(k).classList.add('on');return}
+ if(e.code==='KeyR'||((e.code==='Space'||e.code==='Enter')&&state==='over'&&!$('ov').hidden&&e.target!==$('go'))){e.preventDefault();start()}});
+addEventListener('keyup',e=>{const k=KM[e.code];if(k){keys[k]=false;$(k).classList.remove('on')}});
+addEventListener('blur',()=>{keys={};for(const b of document.querySelectorAll('.ped'))b.classList.remove('on')});
+for(const b of document.querySelectorAll('.ped')){const k=b.dataset.k;
+ const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('on');try{b.setPointerCapture(e.pointerId)}catch(err){}};
+ const off=()=>{keys[k]=false;b.classList.remove('on')};
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off);b.addEventListener('contextmenu',e=>e.preventDefault())}
+$('go').addEventListener('click',start);
+$('best').textContent='Best '+best+' m';
+}
+</script>
+</body>
+</html>

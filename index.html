@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>square'd(X)</title>
+<meta name="claude:search" content="square'd(X) is a small arcade of browser games, shown as a grid of square tiles. Each tile has a picture of the game, its name and a short description, and opens the game when clicked. Like a game launcher, game portal or arcade menu.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd23f,#1c1a12);--ink:light-dark(#111,#fff4cc);--grid:light-dark(#0000001a,#ffd23f1f);--tile:light-dark(#fff,#2a271b);--edge:light-dark(#111,#ffd23f);--accent:#ff3d7f;--mute:light-dark(#3d3a30,#d9cf9f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;min-height:100vh;color:var(--ink);font:17px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;
+background-color:var(--bg);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:32px 32px}
+.wrap{max-width:1240px;margin:0 auto;padding:48px 20px}
+header{display:flex;align-items:flex-end;gap:24px;flex-wrap:wrap;margin-bottom:40px}
+h1{margin:0;font:clamp(36px,7vw,72px)/1.05 "Rubik Mono One",sans-serif;letter-spacing:-.02em}
+h1 span{display:inline-block;background:var(--ink);color:var(--bg);padding:0 .12em;margin-inline-start:.04em}
+header p{margin:0 0 6px;max-width:36ch;color:var(--mute)}
+.games{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:24px;list-style:none;margin:0;padding:0}
+
+.game a{--rx:0deg;--ry:0deg;--lift:0px;--gx:50%;--gy:50%;--glow:0;position:relative;display:flex;flex-direction:column;height:100%;background:var(--tile);color:inherit;text-decoration:none;border:3px solid var(--edge);box-shadow:8px 8px 0 var(--edge);
+transform:perspective(900px) rotateX(var(--rx)) rotateY(var(--ry)) translate(calc(var(--lift)*-1),calc(var(--lift)*-1));transition:transform .25s ease-out,box-shadow .12s;will-change:transform}
+.game a::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--glow);background:radial-gradient(circle at var(--gx) var(--gy),#ffffff73,transparent 55%);mix-blend-mode:soft-light}
+.game a:hover{--lift:3px;box-shadow:11px 11px 0 var(--edge)}
+.game a:active{--lift:-4px;box-shadow:4px 4px 0 var(--edge)}
+.game a:focus-visible{outline:4px solid var(--accent);outline-offset:4px}
+.art{aspect-ratio:1;display:grid;place-items:center;border-bottom:3px solid var(--edge)}
+.art svg{width:62%;height:62%}
+.info{padding:16px 18px 20px;flex:1;display:flex;flex-direction:column;gap:6px}
+.info h2{margin:0;font:22px/1.1 "Rubik Mono One",sans-serif}
+.info p{margin:0;color:var(--mute);font-size:16px}
+.tag{margin-top:auto;padding-top:10px;font-size:14px;font-weight:700;color:var(--accent)}
+.soon{border:3px dashed var(--edge);aspect-ratio:1;display:grid;place-items:center;text-align:center;padding:20px;color:var(--mute);font-weight:500}
+.soon b{display:block;font:40px/1 "Rubik Mono One",sans-serif;color:var(--ink);margin-bottom:8px}
+footer{margin-top:56px;font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>square'd<span>(X)</span></h1>
+    <p>A tiny arcade of browser games. Pick a square and play — no installs, no sign-ups.</p>
+  </header>
+  <ul class="games" id="games"></ul>
+  <footer id="foot"></footer>
+</div>
+<script>
+{
+const games=[
+ {name:'Crumb Bakery',href:'cookie-clicker.html',genre:'Idle clicker',bg:'#f39a4b',
+  desc:'Tap a giant cookie, hire helpers from whisks to dough portals, and catch lucky sprinkles for baking frenzies.',
+  art:'<svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="92" fill="#b86b2b"/><circle cx="100" cy="100" r="86" fill="#d9944a"/><g fill="#4a2414"><path d="M60 58l14-6 8 12-10 10-13-3z"/><path d="M120 50l13 2 3 13-12 5-8-9z"/><path d="M140 100l12 4-1 14-13 2-4-11z"/><path d="M88 100l14-4 7 12-9 10-13-5z"/><path d="M50 118l12 2 2 12-11 5-8-9z"/><path d="M100 150l13-3 6 11-9 9-12-6z"/></g></svg>'},
+ {name:'Botstrike',href:'fps.html',genre:'First-person shooter',bg:'#e63b2e',
+  desc:'Hunt rogue robots through a brick-and-steel scrapyard maze. They shoot back, and every wave brings more.',
+  art:'<svg viewBox="0 0 200 200"><rect x="62" y="150" width="20" height="40" fill="#3b3e41"/><rect x="118" y="150" width="20" height="40" fill="#3b3e41"/><rect x="50" y="88" width="100" height="70" fill="#c8cdd2"/><rect x="50" y="124" width="100" height="14" fill="#1e1d1b"/><rect x="64" y="30" width="72" height="54" fill="#2b2e31"/><rect x="74" y="46" width="52" height="14" fill="#ffdd55"/><g fill="none" stroke="#fff" stroke-width="7"><circle cx="100" cy="53" r="38"/><path d="M100 2v30M100 74v30M48 53h30M122 53h30"/></g></svg>'},
+ {name:'Chess',href:'chess.html',genre:'Board game',bg:'#6f9e7a',
+  desc:'Full-rules chess against the computer at three strengths, or pass and play with a friend.',
+  art:'<svg viewBox="0 0 200 200"><g fill="#eee3c8"><rect x="0" y="0" width="50" height="50"/><rect x="100" y="0" width="50" height="50"/><rect x="50" y="50" width="50" height="50"/><rect x="150" y="50" width="50" height="50"/><rect x="0" y="100" width="50" height="50"/><rect x="100" y="100" width="50" height="50"/><rect x="50" y="150" width="50" height="50"/><rect x="150" y="150" width="50" height="50"/></g><path d="M58 176h86v-14l-10-8 2-30c-4-28-12-40-26-56l2-18-14 12-22 16-20 26 6 12 18-8 12 4-22 36-10 18z" fill="#231d19" stroke="#eee3c8" stroke-width="5" stroke-linejoin="round"/><circle cx="96" cy="78" r="5" fill="#eee3c8"/></svg>'},
+ {name:'Cluck Dash',href:'chicken.html',genre:'Endless hopper',bg:'#7cc35a',
+  desc:'Hop a chicken across busy roads, log-filled rivers and railway tracks. How far can you get before something flattens you?',
+  art:'<svg viewBox="0 0 200 200"><rect y="58" width="200" height="84" fill="#4b5157"/><g fill="#e9e9e9"><rect x="6" y="98" width="30" height="5"/><rect x="66" y="98" width="30" height="5"/><rect x="126" y="98" width="30" height="5"/><rect x="186" y="98" width="30" height="5"/></g><rect x="118" y="66" width="70" height="28" rx="8" fill="#2f7de1"/><rect x="136" y="70" width="32" height="20" rx="4" fill="#bfe6ff"/><g transform="translate(70 150)"><rect x="-10" y="22" width="7" height="10" fill="#ff9f1a"/><rect x="4" y="22" width="7" height="10" fill="#ff9f1a"/><rect x="-22" y="-20" width="44" height="44" rx="14" fill="#fff"/><rect x="-7" y="-34" width="14" height="16" rx="4" fill="#e63b2e"/><rect x="-7" y="-30" width="14" height="9" rx="3" fill="#ff9f1a"/><rect x="-14" y="-12" width="6" height="6" fill="#222"/><rect x="8" y="-12" width="6" height="6" fill="#222"/></g></svg>'},
+ {name:'Ridge Rider',href:'hill.html',genre:'Physics driving',bg:'#6ec3f4',
+  desc:'Drive a little red buggy over endless hills. Balance gas and brake, tip it in mid-air, and grab fuel before the tank runs dry.',
+  art:'<svg viewBox="0 0 200 200"><path d="M0 150Q50 110 100 140T200 120V200H0z" fill="#8a5a33"/><path d="M0 150Q50 110 100 140T200 120" fill="none" stroke="#5bb043" stroke-width="10"/><g transform="translate(100 105) rotate(-8)"><path d="M-52 10h104l2-14-26-6-20-2h-26l-8 6-28-2z" fill="#d7261e" stroke="#2a1d12" stroke-width="3" stroke-linejoin="round"/><path d="M-24-12l4-26h24l8 24" fill="none" stroke="#2a1d12" stroke-width="4"/><circle cx="-6" cy="-28" r="9" fill="#fff" stroke="#2a1d12" stroke-width="2.5"/><circle cx="-38" cy="16" r="16" fill="#222"/><circle cx="40" cy="16" r="16" fill="#222"/><circle cx="-38" cy="16" r="7" fill="#bfc5cc"/><circle cx="40" cy="16" r="7" fill="#bfc5cc"/></g></svg>'}
+];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+document.getElementById('games').innerHTML=games.map(g=>`<li class="game"><a href="${esc(g.href)}"><div class="art" style="background:${g.bg}">${g.art}</div><div class="info"><h2>${esc(g.name)}</h2><p>${esc(g.desc)}</p><span class="tag">${esc(g.genre)} · Play →</span></div></a></li>`).join('')+'<li class="soon"><div><b>+</b>More games on the way</div></li>';
+// Tilt cards: each card turns to face the pointer, more strongly the closer it is.
+const still=matchMedia('(prefers-reduced-motion: reduce)');
+const R=420,MAX=14;
+let px=0,py=0,queued=false;
+function tilt(){
+ queued=false;
+ for(const a of document.querySelectorAll('.game a')){
+  const r=a.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  const dx=px-cx,dy=py-cy;
+  const ex=Math.max(Math.abs(dx)-r.width/2,0),ey=Math.max(Math.abs(dy)-r.height/2,0);
+  const k=still.matches?0:Math.max(0,1-Math.hypot(ex,ey)/R);
+  const nx=Math.max(-1,Math.min(1,dx/(r.width/2))),ny=Math.max(-1,Math.min(1,dy/(r.height/2)));
+  a.style.setProperty('--ry',(nx*MAX*k).toFixed(2)+'deg');
+  a.style.setProperty('--rx',(-ny*MAX*k).toFixed(2)+'deg');
+  a.style.setProperty('--gx',((px-r.left)/r.width*100).toFixed(1)+'%');
+  a.style.setProperty('--gy',((py-r.top)/r.height*100).toFixed(1)+'%');
+  a.style.setProperty('--glow',k.toFixed(2));
+ }
+}
+addEventListener('pointermove',e=>{if(e.pointerType==='touch')return;px=e.clientX;py=e.clientY;if(!queued){queued=true;requestAnimationFrame(tilt)}});
+document.documentElement.addEventListener('pointerleave',()=>{px=-1e5;py=-1e5;tilt()});
+document.getElementById('foot').textContent=games.length+(games.length===1?' game':' games')+' in the arcade';
+}
+</script>
+</body>
+</html>
